@@ -1,0 +1,36 @@
+bundle:
+  name: finance-lakehouse
+
+resources:
+  jobs:
+    finance_lakehouse:
+      name: finance-lakehouse
+      # Paused by default to save the Free Edition daily quota
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: America/New_York
+        pause_status: PAUSED
+      parameters:
+        - name: catalog
+          default: workspace
+        - name: schema
+          default: finance_lakehouse
+      tasks:
+        - task_key: generate_data
+          notebook_task: {notebook_path: notebooks/00_generate_data.py}
+        - task_key: bronze
+          depends_on: [{task_key: generate_data}]
+          notebook_task: {notebook_path: notebooks/01_bronze_ingest.py}
+        - task_key: silver
+          depends_on: [{task_key: bronze}]
+          notebook_task: {notebook_path: notebooks/02_silver_clean.py}
+        - task_key: gold
+          depends_on: [{task_key: silver}]
+          notebook_task: {notebook_path: notebooks/03_gold_marts.py}
+        - task_key: anomalies
+          depends_on: [{task_key: silver}]
+          notebook_task: {notebook_path: notebooks/04_anomaly_detection.py}
+
+targets:
+  dev:
+    default: true
